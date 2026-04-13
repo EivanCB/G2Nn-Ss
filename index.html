@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hello Kitty Phonics Adventure</title>
+    <style>
+        :root {
+            --hk-pink: #ffb7d5;
+            --hk-dark-pink: #ff69b4;
+            --hk-white: #ffffff;
+        }
+
+        body, html {
+            margin: 0; padding: 0; height: 100%; width: 100%;
+            overflow: hidden; font-family: 'Arial Rounded MT Bold', Arial, sans-serif;
+            background-color: #fff0f5; display: flex; flex-direction: column;
+            touch-action: none;
+        }
+
+        /* Top Bar */
+        #top-bar {
+            height: 60px; background: var(--hk-pink);
+            display: flex; justify-content: center; align-items: center; gap: 20px;
+            z-index: 100; box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .btn {
+            padding: 8px 25px; font-size: 1.1rem; font-weight: bold;
+            border: none; border-radius: 50px; cursor: pointer; color: white;
+            box-shadow: 0 3px rgba(0,0,0,0.2); transition: 0.1s;
+        }
+        .btn-pause { background: #ff85a1; }
+        .btn-restart { background: #ff4d4d; }
+        .btn:active { transform: translateY(2px); box-shadow: 0 1px rgba(0,0,0,0.2); }
+
+        /* Layout */
+        #main-layout { display: flex; flex: 1; width: 100%; height: calc(100vh - 60px); position: relative; }
+
+        #board-container {
+            flex: 1; padding: 10px; display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            grid-template-rows: repeat(5, 1fr);
+            gap: 8px; position: relative;
+            max-height: 95%;
+        }
+
+        /* Right Dock */
+        #right-dock {
+            width: 180px; display: flex; flex-direction: column;
+            justify-content: center; 
+            align-items: center; border-left: 2px dashed var(--hk-pink);
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        /* Tile Styling */
+        .tile {
+            border: 2px solid var(--hk-pink); border-radius: 12px;
+            background: white; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; position: relative;
+            overflow: hidden;
+        }
+        .tile-special { background: #ffe4ef; border: 3px solid var(--hk-dark-pink); font-weight: bold; color: var(--hk-dark-pink); font-size: 1.2rem; text-align: center; }
+        .tile-img { max-width: 85%; max-height: 85%; object-fit: contain; }
+        .tile-letter { font-size: 2.8rem; color: #d63384; font-weight: bold; }
+
+        /* Multi-Colored 3D Die */
+        #die-scene { width: 120px; height: 120px; perspective: 500px; cursor: pointer; }
+        #cube {
+            width: 100%; height: 100%; position: relative;
+            transform-style: preserve-3d; transition: transform 0.8s ease-out;
+            transform: rotateX(-15deg) rotateY(15deg);
+        }
+        .cube-face {
+            position: absolute; width: 120px; height: 120px;
+            border: 3px solid white;
+            display: flex; justify-content: center; align-items: center;
+            color: white; font-size: 1.5rem; font-weight: bold;
+            backface-visibility: hidden; text-align: center; padding: 5px;
+            box-sizing: border-box;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+        
+        /* Individual Face Colors */
+        .front  { background: #FF5252; transform: rotateY(0deg) translateZ(60px); }
+        .back   { background: #448AFF; transform: rotateY(180deg) translateZ(60px); }
+        .right  { background: #FFD740; transform: rotateY(90deg) translateZ(60px); }
+        .left   { background: #69F0AE; transform: rotateY(-90deg) translateZ(60px); }
+        .top    { background: #E040FB; transform: rotateX(90deg) translateZ(60px); }
+        .bottom { background: #FFAB40; transform: rotateX(-90deg) translateZ(60px); }
+
+        /* Player Circles */
+        .piece {
+            width: 50px; height: 50px; position: absolute;
+            cursor: move; z-index: 500; display: flex;
+            justify-content: center; align-items: center;
+            touch-action: none;
+        }
+        .circle-avatar {
+            width: 42px; height: 42px; border-radius: 50%;
+            border: 3px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            background-color: var(--p-color);
+        }
+
+        #pause-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--hk-pink); display: none; z-index: 1000;
+            justify-content: center; align-items: center; color: white;
+            font-size: 3rem; flex-direction: column;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="top-bar">
+        <button class="btn btn-pause" onclick="togglePause()">⏸ PAUSE</button>
+        <button class="btn btn-restart" onclick="location.reload()">🔄 RESTART</button>
+    </div>
+
+    <div id="main-layout">
+        <div id="board-container">
+            <div id="grid-contents" style="display: contents;"></div>
+            <div id="pause-overlay">
+                <span>🎀 PAUSED 🎀</span>
+                <button class="btn btn-pause" style="margin-top:20px" onclick="togglePause()">RESUME</button>
+            </div>
+        </div>
+
+        <div id="right-dock">
+            <div id="die-scene" onclick="rollDie()">
+                <div id="cube">
+                    <div class="cube-face front">+1</div>
+                    <div class="cube-face back">+2</div>
+                    <div class="cube-face right">-1</div>
+                    <div class="cube-face left">0</div>
+                    <div class="cube-face top">Roll<br>again</div>
+                    <div class="cube-face bottom">Lose<br>turn</div>
+                </div>
+            </div>
+            </div>
+    </div>
+
+    <script>
+        const getDirectLink = (viewUrl) => {
+            const id = viewUrl.split('/d/')[1].split('/')[0];
+            return `https://lh3.googleusercontent.com/u/0/d/${id}`;
+        };
+
+        const imageLinks = [
+            "https://drive.google.com/file/d/180vGN2WZVpGU_rUt2Mga-aUmbLhouX7R/view?usp=sharing",
+            "https://drive.google.com/file/d/1AAhHFuSQxOl8MxR2RgaKcq86-zhLxjti/view?usp=sharing",
+            "https://drive.google.com/file/d/1OAakQFmSFoXA8gXGESGsf2EO4tqQseJA/view?usp=sharing",
+            "https://drive.google.com/file/d/1QDqnQvjX6aCgY-3TjHnMgnfUdIyqPDcS/view?usp=sharing",
+            "https://drive.google.com/file/d/1SBKV-_wWYakmXEzH4zbC3oEpq_B3dVCz/view?usp=sharing",
+            "https://drive.google.com/file/d/1SccU5I9HpjUj5a6q_azDav2I6F_x3yDj/view?usp=sharing",
+            "https://drive.google.com/file/d/1fO_mng63wYTny1zaNFyQD7fACJR822_p/view?usp=sharing",
+            "https://drive.google.com/file/d/1hcGEehexoubH4BLnJEfJNHcaLM3Rtz67/view?usp=sharing",
+            "https://drive.google.com/file/d/1hvcyxR2PB8YaapoNaPuCbU-HXRHtr5or/view?usp=sharing",
+            "https://drive.google.com/file/d/1ty58lvtw2PIwfYSKg9gZt1ePc_Tohs5p/view?usp=sharing",
+            "https://drive.google.com/file/d/1wtl8YEKZHZiMqcrCGgGZC0QlOJnro03J/view?usp=sharing",
+            "https://drive.google.com/file/d/1z4_3ibutu3Wuk6lW61kBAJhFrk9NGvyi/view?usp=sharing"
+        ];
+
+        const letters = ["N", "n", "O", "o", "P", "p", "Q", "q", "R", "r", "S", "s"];
+
+        function initGame() {
+            const grid = document.getElementById('grid-contents');
+            
+            const startTile = document.createElement('div');
+            startTile.id = "start-tile";
+            startTile.className = 'tile tile-special';
+            startTile.innerHTML = "START";
+            grid.appendChild(startTile);
+
+            let deck = [
+                ...letters.map(l => ({ type: 'letter', val: l })),
+                ...imageLinks.map(link => ({ type: 'image', val: getDirectLink(link) }))
+            ].sort(() => Math.random() - 0.5);
+
+            deck.forEach(item => {
+                const tile = document.createElement('div');
+                tile.className = 'tile';
+                if(item.type === 'letter') {
+                    tile.innerHTML = `<span class="tile-letter">${item.val}</span>`;
+                } else {
+                    tile.innerHTML = `<img src="${item.val}" class="tile-img">`;
+                }
+                grid.appendChild(tile);
+            });
+
+            const finishTile = document.createElement('div');
+            finishTile.className = 'tile tile-special';
+            finishTile.innerHTML = "FINISH";
+            grid.appendChild(finishTile);
+
+            setTimeout(() => {
+                const rect = startTile.getBoundingClientRect();
+                const colors = ['#ff4d4d', '#3498db', '#f1c40f', '#2ecc71', '#9b59b6']; // Red, Blue, Yellow, Green, Purple
+                
+                colors.forEach((color, i) => {
+                    const p = document.createElement('div');
+                    p.className = 'piece';
+                    p.style.left = (rect.left + 5 + (i * 6)) + 'px';
+                    p.style.top = (rect.top + 5 + (i * 4)) + 'px';
+                    p.innerHTML = `<div class="circle-avatar" style="--p-color:${color}"></div>`;
+                    p.addEventListener('mousedown', dragStart);
+                    p.addEventListener('touchstart', dragStart);
+                    document.body.appendChild(p);
+                });
+            }, 500);
+        }
+
+        // Dice Weighted Logic
+        let rolling = false;
+        function rollDie() {
+            if (rolling) return;
+            rolling = true;
+            const cube = document.getElementById('cube');
+            
+            // Weighted logic: +1, +2, -1 appear twice as much in the logic pool
+            const weightedOptions = [
+                { f: "rotateX(0deg) rotateY(0deg)", r: "front" },   // +1
+                { f: "rotateX(0deg) rotateY(0deg)", r: "front" },   // +1 (Weight 2)
+                { f: "rotateX(0deg) rotateY(180deg)", r: "back" },  // +2
+                { f: "rotateX(0deg) rotateY(180deg)", r: "back" },  // +2 (Weight 2)
+                { f: "rotateX(0deg) rotateY(-90deg)", r: "right" }, // -1
+                { f: "rotateX(0deg) rotateY(-90deg)", r: "right" }, // -1 (Weight 2)
+                { f: "rotateX(0deg) rotateY(90deg)", r: "left" },   // 0
+                { f: "rotateX(-90deg) rotateY(0deg)", r: "top" },   // Roll Again
+                { f: "rotateX(90deg) rotateY(0deg)", r: "bottom" }  // Lose Turn
+            ];
+
+            const choice = weightedOptions[Math.floor(Math.random() * weightedOptions.length)];
+            
+            cube.style.transition = 'transform 0.8s ease-out';
+            cube.style.transform = "rotateX(1080deg) rotateY(720deg)";
+            
+            setTimeout(() => {
+                cube.style.transition = 'none';
+                cube.style.transform = choice.f;
+                // Re-enable transition for the next roll
+                setTimeout(() => { cube.style.transition = 'transform 0.8s ease-out'; }, 50);
+                rolling = false;
+            }, 800);
+        }
+
+        function togglePause() {
+            const overlay = document.getElementById('pause-overlay');
+            overlay.style.display = (overlay.style.display === 'flex') ? 'none' : 'flex';
+        }
+
+        // Drag Logic
+        let active = null;
+        let offset = { x: 0, y: 0 };
+        function dragStart(e) {
+            active = e.target.closest('.piece');
+            const cx = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
+            const cy = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
+            const r = active.getBoundingClientRect();
+            offset.x = cx - r.left;
+            offset.y = cy - r.top;
+            document.addEventListener('mousemove', dragMove);
+            document.addEventListener('mouseup', dragEnd);
+            document.addEventListener('touchmove', dragMove, { passive: false });
+            document.addEventListener('touchend', dragEnd);
+        }
+        function dragMove(e) {
+            if (!active) return;
+            e.preventDefault();
+            const cx = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
+            const cy = e.type === 'touchmove' ? e.touches[0].clientY : e.clientY;
+            active.style.left = (cx - offset.x) + 'px';
+            active.style.top = (cy - offset.y) + 'px';
+        }
+        function dragEnd() { active = null; }
+
+        initGame();
+    </script>
+</body>
+</html>
